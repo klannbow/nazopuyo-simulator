@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d2433">
+  <title>なぞぷよシミュレータ</title>
+  <meta name="description" content="なぞぷよを解く・作る・共有できる、ブラウザで動く非公式のシミュレータです。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="なぞぷよシミュレータ">
+  <meta property="og:description" content="なぞぷよを解く・作る・共有できる、ブラウザで動く非公式のシミュレータです。">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon"
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%232fa866'/></svg>">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+
+<body>
+  <header>
+    <h1>なぞぷよシミュレータ</h1>
+    <nav id="tabs">
+      <button data-tab="play">解く</button>
+      <button data-tab="edit">作る</button>
+      <button data-tab="share">共有</button>
+      <button data-tab="settings">設定</button>
+    </nav>
+  </header>
+
+  <main id="view-play" hidden>
+    <div class="screen">
+      <div class="goal">
+        <h2 id="goal"></h2>
+        <p id="status" role="status"></p>
+        <p id="answer-banner" hidden>解答を表示中 <button id="answer-exit">自分の手順に戻る</button></p>
+      </div>
+      <div class="stage" id="stage">
+        <canvas id="board" role="img" aria-label="盤面"></canvas>
+        <div class="side">
+          <div id="next-box">
+            <h3>NEXT</h3><canvas id="next" role="img" aria-label="NEXT"></canvas>
+          </div>
+          <div class="score"><span id="chain"></span><strong id="score">0</strong><canvas id="ojama" role="img"
+              aria-label="おじゃまぷよ換算"></canvas></div>
+          <div id="history-side"></div>
+          <button id="answer-open">解答を見る</button>
+        </div>
+      </div>
+      <div id="pad" class="pad">
+        <div id="history" class="history">
+          <button data-act="first">最初</button><button data-act="undo">戻る</button><button data-act="next">進む</button>
+        </div>
+        <button data-act="ccw" class="turn">左回転</button>
+        <button data-act="cw" class="turn">右回転</button>
+        <button data-act="left" aria-label="左へ移動">←</button>
+        <button data-act="put" class="put" aria-label="設置">↓</button>
+        <button data-act="cw" class="mid">右回転</button>
+        <button data-act="right" aria-label="右へ移動">→</button>
+      </div>
+      <section class="log">
+        <div class="log-head">
+          <h3>ぷよ譜</h3>
+          <button id="autoplay">▶ 再生</button>
+          <select id="speed" aria-label="再生速度">
+            <option value="500">普通</option>
+            <option value="250">2倍</option>
+            <option value="125">3倍</option>
+          </select>
+        </div>
+        <ol id="log-list"></ol>
+        <div class="row">
+          <button data-act="clear">操作をクリア</button>
+          <button data-act="reload">URLデータ読込</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <main id="view-edit" class="page" hidden>
+    <div class="edit-grid">
+      <section>
+        <h2>盤面</h2>
+        <p class="note">ぷよを選んでから、マスを押すか、なぞって置きます。一番上は13段目です。</p>
+        <div class="edit-board">
+          <canvas id="edit-board" role="img" aria-label="編集中の盤面"></canvas>
+          <div id="palette" role="group" aria-label="置くぷよ"></div>
+        </div>
+        <p id="edit-status" role="status"></p>
+        <div class="row">
+          <button data-act="first">最初</button><button data-act="undo">戻る</button><button
+            data-act="next">進む</button><button data-act="autoplay">▶ 再生</button>
+        </div>
+        <div class="row"><button id="clear-field">盤面をクリア</button></div>
+      </section>
+      <div>
+        <section>
+          <h2>クリア条件</h2>
+          <div class="row" id="cond-form">
+            <select id="cond-type" aria-label="条件"></select>
+            <label id="cond-c-box">c <select id="cond-c"></select></label>
+            <label id="cond-n-box">n <select id="cond-n"></select></label>
+          </div>
+          <p id="cond-text"></p>
+        </section>
+        <section>
+          <h2>配ぷよと手順</h2>
+          <p class="note">左が軸ぷよ、右が回転ぷよ。選んだ色を、押したぷよに付けます。おじゃまを付けると、列ごとの落下数になります。</p>
+          <ol id="edit-moves"></ol>
+          <div class="row">
+            <label>手数 <select id="move-count"></select></label>
+            <button id="clear-moves">ぷよ譜をクリア</button>
+          </div>
+        </section>
+        <section>
+          <h2>解答</h2>
+          <p id="answer-state"></p>
+          <div class="row">
+            <button id="answer-check">解けるか調べる</button>
+            <button id="answer-register">今の手順を解答に登録</button>
+            <button id="answer-remove">登録を外す</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <main id="view-share" class="page" hidden>
+    <section>
+      <h2>URLで共有</h2>
+      <fieldset id="share-mode">
+        <label><input type="radio" name="mode" value="problem" checked> 問題だけ</label>
+        <label><input type="radio" name="mode" value="answer"> 解答付き(「解答を見る」を押すまで表示されません)</label>
+        <label><input type="radio" name="mode" value="moves"> 今の手順も含める(開くと手順が見えます)</label>
+      </fieldset>
+      <p id="share-note" class="note"></p>
+      <input id="share-url" readonly aria-label="生成したURL">
+      <div class="row"><button id="share-copy" class="primary">URLをコピー</button><a id="share-x" class="button"
+          target="_blank" rel="noopener">Xに投稿</a></div>
+    </section>
+    <section>
+      <h2>問題のURLを読み込む</h2>
+      <p class="note">このアプリと、ぷよシミュレータ(https://ishikawapuyo.net/simu/)のURLに対応しています。</p>
+      <form id="import" class="row"><input id="import-url" aria-label="問題のURL" placeholder="URLを貼り付け"
+          autocomplete="off"><button class="primary">読み込む</button></form>
+      <p id="import-error" class="error" role="alert"></p>
+    </section>
+    <section>
+      <h2>画像</h2>
+      <p class="note">「解く」画面の今の盤面を画像にします。</p>
+      <div class="row"><button id="image-make">画像を作る</button><a id="image-save" class="button" download="nazopuyo.png"
+          hidden>保存する</a></div>
+      <img id="image" alt="現在の盤面の画像" hidden>
+    </section>
+  </main>
+
+  <main id="view-settings" class="page" hidden>
+    <section>
+      <h2>設定</h2>
+      <div id="settings"></div>
+    </section>
+    <section class="help">
+      <h2>操作方法</h2>
+      <table>
+        <tr>
+          <th>操作</th>
+          <th>キー(テンキーも可)</th>
+        </tr>
+        <tr>
+          <td>← 左へ移動</td>
+          <td>← 4 B</td>
+        </tr>
+        <tr>
+          <td>→ 右へ移動</td>
+          <td>→ 6 M</td>
+        </tr>
+        <tr>
+          <td>左回転</td>
+          <td>1 Z K</td>
+        </tr>
+        <tr>
+          <td>右回転</td>
+          <td>↑ 3 5 X L</td>
+        </tr>
+        <tr>
+          <td>↓ 設置</td>
+          <td>↓ 2 N</td>
+        </tr>
+        <tr>
+          <td>最初に戻す</td>
+          <td>7</td>
+        </tr>
+        <tr>
+          <td>1手戻る</td>
+          <td>8 H</td>
+        </tr>
+        <tr>
+          <td>記録どおりに進む</td>
+          <td>9</td>
+        </tr>
+        <tr>
+          <td>操作をクリア</td>
+          <td>0</td>
+        </tr>
+      </table>
+      <p>連鎖の途中で「↓」か「進む」を押すと、連鎖の終わりまで飛ばします。</p>
+      <p>「作る」画面では、0〜9 と S R G B Y P O J W T I K のキーで置くぷよを選べます。</p>
+      <h3>ぷよ譜の読み方</h3>
+      <p>左が軸ぷよ、右が回転ぷよです。「2↑」は、軸ぷよを2列目に置き、回転ぷよがその上にあることを表します。[332232] は、おじゃまぷよが列ごとに降る数です。</p>
+      <h3>判定</h3>
+      <p>「不可能な設置」は、実際のゲームでは組ぷよを運べない場所に置いたときに出ます。その後はクリアになりません。「戻る」でやり直せます。</p>
+    </section>
+    <section>
+      <h2>このアプリについて</h2>
+      <p>個人が制作した非公式のファン作品です。株式会社セガとは関係ありません。「ぷよぷよ」は株式会社セガの登録商標です。</p>
+      <p>機能とURL形式は、<a href="https://ishikawapuyo.net/simu/" target="_blank" rel="noopener">ぷよシミュレータ(ishikawapuyo.net)</a>を参考にしました。制作者のしろまさんに感謝します。</p>
+    </section>
+  </main>
+
+  <dialog id="answer-dialog">
+    <div id="answer-body"></div>
+  </dialog>
+  <div id="toast" role="status"></div>
+</body>
+
+</html>
