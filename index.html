@@ -58,7 +58,8 @@
         <button data-act="cw" class="mid">右回転</button>
         <button data-act="right" aria-label="右へ移動">→</button>
       </div>
-      <section class="log">
+      <div class="below">
+      <section class="card">
         <div class="log-head">
           <h3>ぷよ譜</h3>
           <button id="autoplay">▶ 再生</button>
@@ -71,9 +72,15 @@
         <ol id="log-list"></ol>
         <div class="row">
           <button data-act="clear">操作をクリア</button>
-          <button data-act="reload">URLデータ読込</button>
         </div>
       </section>
+      <section class="card">
+        <h3><label for="import-url">問題のURL</label></h3>
+        <form id="import"><input id="import-url" placeholder="URLを貼り付け" autocomplete="off"><button>読み込む</button></form>
+        <p id="import-error" class="error" role="alert"></p>
+        <p id="import-note" class="note"></p>
+      </section>
+      </div>
     </div>
   </main>
 
@@ -138,13 +145,6 @@
       <input id="share-url" readonly aria-label="生成したURL">
       <div class="row"><button id="share-copy" class="primary">URLをコピー</button><a id="share-x" class="button"
           target="_blank" rel="noopener">Xに投稿</a></div>
-    </section>
-    <section>
-      <h2>問題のURLを読み込む</h2>
-      <p class="note">このアプリと、ぷよシミュレータ(https://ishikawapuyo.net/simu/)のURLに対応しています。</p>
-      <form id="import" class="row"><input id="import-url" aria-label="問題のURL" placeholder="URLを貼り付け"
-          autocomplete="off"><button class="primary">読み込む</button></form>
-      <p id="import-error" class="error" role="alert"></p>
     </section>
     <section>
       <h2>画像</h2>

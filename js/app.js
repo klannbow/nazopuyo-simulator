@@ -33,9 +33,10 @@ const symbols = () => settings.symbols === 'on';
 // ---- 状態 ----
 const urlQuery = () => { try { return location.search ? queryFromInput(location.href) : ''; } catch { return ''; } };
 // 再読み込みやタブの破棄で作業が消えないように控えておく
-const draftStore = location.search ? sessionStorage : localStorage;
-const draftKey = `nazopuyo-draft${location.search}`;
-let problem = decode(readStore(draftStore, draftKey) ?? urlQuery());
+const draftStore = () => (location.search ? sessionStorage : localStorage);
+const draftKey = () => `nazopuyo-draft${location.search}`;
+const draft = () => readStore(draftStore(), draftKey()) ?? urlQuery();
+let problem = decode(draft());
 let game = new Game(problem);
 let tab = urlQuery() ? 'play' : 'edit'; // 問題のURLでなければ、空の盤面を見せずに作問から始める
 let brush = 1;
@@ -99,10 +100,6 @@ const ACTIONS = {
     for (const m of problem.moves) if (m.type === 'pair') Object.assign(m, { col: 0, dir: 0, end: 0 });
     game.reset();
   },
-  reload: () => {
-    if (!confirm(location.search ? 'URLの内容に戻しますか?今の内容は消えます。' : '盤面とぷよ譜を空の状態に戻しますか?')) return;
-    load(urlQuery());
-  },
 };
 function act(name) {
   const wasPlaying = autoplay > 0;
@@ -120,6 +117,14 @@ function load(query) {
   if (tab === 'edit') padMoves();
   game = new Game(problem);
 }
+
+/** 開いている問題のURLを入力欄に出す(自分で作った問題なら空) */
+function showOpenedUrl() {
+  $('import-url').value = urlQuery() ? location.href : '';
+  $('import-error').textContent = '';
+}
+/** 開いたときのURLの内容から変わっているか。mode は encode と同じ */
+const changedFromUrl = (mode) => encode(problem, mode) !== encode(decode(urlQuery()), mode);
 
 // ---- 描画 ----
 const moveText = (m) => (m.type === 'ojama' ? `[${E.ojamaCounts(m).join('')}]`
@@ -141,7 +146,7 @@ function render() {
   if (tab === 'play') renderPlay();
   if (tab === 'edit') renderEdit();
   if (tab === 'share') renderShare();
-  writeStore(draftStore, draftKey, encode(problem));
+  writeStore(draftStore(), draftKey(), encode(problem));
 }
 
 function padType() {
@@ -180,6 +185,8 @@ function renderPlay() {
   setHTML($('log-list'), game.problem.moves.map((move, i) => (move.type === 'empty' ? '' :
     `<li><button data-jump="${i}"${i === game.index ? ' aria-current="step"' : ''}><span class="no">${i + 1}</span><span>${moveIcons(move)}</span><span>${moveText(move)}</span></button></li>`)).join('')
     || '<li class="note">配ぷよがありません。「作る」で追加できます。</li>');
+  $('import-note').textContent = urlQuery() && changedFromUrl('problem')
+    ? '編集前の問題のURLです。今の問題を送るには「共有」を使ってください。' : '';
   $('autoplay').textContent = autoplay ? '⏸ 一時停止' : '▶ 再生';
   drawBoard();
 }
@@ -502,10 +509,15 @@ $('import').addEventListener('submit', async (e) => {
   button.disabled = true;
   try {
     const text = $('import-url').value, no = nazoNumber(text);
-    load(queryFromInput(no ? await fetchNazo(no) : text));
-    $('import-url').value = '';
-    tab = 'play';
+    const query = queryFromInput(no ? await fetchNazo(no) : text);
+    if (query !== urlQuery()) {
+      // 前の問題は控えに残っているので、ブラウザの「戻る」で続きから再開できる
+      history.pushState(null, '', `?${query}`);
+    } else if (changedFromUrl('moves') && !confirm('最初の状態に戻しますか?置いた手順や編集した内容は消えます。')) return;
+    load(query);
+    showOpenedUrl();
     render();
+    toast('問題を読み込みました');
   } catch (err) { $('import-error').textContent = err.message; } finally { button.disabled = false; }
 });
 $('image-make').addEventListener('click', () => {
@@ -575,5 +587,16 @@ document.addEventListener('keydown', (e) => {
 new ResizeObserver(() => { if (tab === 'play') drawBoard(); }).observe($('stage'));
 addEventListener('resize', render);
 
+$('import-url').addEventListener('focus', (e) => requestAnimationFrame(() => e.target.select()));
+// ブラウザの「戻る」「進む」で、その問題の続きに切り替える
+addEventListener('popstate', () => {
+  if (dialog.open) dialog.close();
+  tab = urlQuery() ? 'play' : 'edit';
+  load(draft());
+  showOpenedUrl();
+  render();
+});
+
 if (tab === 'edit') { padMoves(); game.reset(); }
+showOpenedUrl();
 render();

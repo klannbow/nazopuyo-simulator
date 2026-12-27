@@ -75,7 +75,8 @@ canvas { display: block; }
 .pad[data-type=numpad] [data-act=ccw] { grid-area: a; }
 .pad[data-type=numpad] .put { grid-area: p; }
 .pad[data-type=numpad] .turn[data-act=cw] { grid-area: c; }
-.log { background: var(--panel); border-radius: 10px; padding: 10px; }
+.below { display: grid; gap: 8px; }
+.card { min-width: 0; background: var(--panel); border-radius: 10px; padding: 10px; }
 .log-head { display: flex; align-items: center; gap: 8px; }
 .log-head h3 { margin-right: auto; }
 #log-list { margin: 8px 0; }
@@ -90,7 +91,7 @@ canvas { display: block; }
   .goal { grid-column: 1 / -1; justify-content: flex-start; }
   .stage { grid-row: 2 / span 2; }
   .pad { align-self: start; }
-  .log { overflow: auto; min-height: 0; align-self: start; max-height: 100%; }
+  .below { overflow: auto; min-height: 0; align-self: start; max-height: 100%; }
 }
 @media (min-width: 760px) and (min-height: 561px) { .goal h2 { font-size: 20px; } .screen { padding-top: 14px; padding-bottom: 14px; } }
 
@@ -125,7 +126,9 @@ canvas { display: block; }
 @media (min-width: 760px) { .edit-grid { grid-template-columns: auto 1fr; align-items: start; } }
 fieldset { border: 0; padding: 0; margin: 0; }
 fieldset label { display: flex; gap: 8px; align-items: center; min-height: 40px; }
-#import input { flex: 1 1 200px; width: auto; }
+#import { display: flex; gap: 8px; margin: 4px 0; }
+#import input { flex: 1; min-width: 0; }
+#import-error:empty, #import-note:empty { display: none; }
 #image { max-width: 100%; border-radius: 8px; justify-self: start; }
 #settings label { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .help table { border-collapse: collapse; }
