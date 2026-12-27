@@ -37,7 +37,7 @@ const draftStore = location.search ? sessionStorage : localStorage;
 const draftKey = `nazopuyo-draft${location.search}`;
 let problem = decode(readStore(draftStore, draftKey) ?? urlQuery());
 let game = new Game(problem);
-let tab = 'play';
+let tab = urlQuery() ? 'play' : 'edit'; // 問題のURLでなければ、空の盤面を見せずに作問から始める
 let brush = 1;
 let ownGame = null; // 解答の表示中だけ、自分の手順の Game を退避する
 let autoplay = 0; // 自動再生の間隔(0なら停止)
@@ -117,8 +117,8 @@ function load(query) {
   stopAutoplay();
   problem = decode(query);
   if (problem.moves.length > MAX_MOVES) toast(`${problem.moves.length}手の問題です`);
-  game = new Game(problem);
   if (tab === 'edit') padMoves();
+  game = new Game(problem);
 }
 
 // ---- 描画 ----
@@ -200,15 +200,20 @@ const atStart = () => game.index === firstMove() && game.phase === 'ready';
 const firstMove = () => { const i = problem.moves.findIndex((m) => m.type !== 'empty'); return i < 0 ? problem.moves.length : i; };
 
 let editCell = 30;
+let showSteps = false; // 配ぷよの欄で、置く列と向きも編集する
 function renderEdit() {
-  editCell = Math.min(34, Math.floor((Math.min(document.documentElement.clientWidth, 960) - 48 - 112) / 6));
+  setHTML($('palette'), PUYO_NAMES.map((name, c) =>
+    `<button data-brush="${c}" aria-pressed="${c === brush}">${c ? D.icon(c, symbols(), '') : ''}${name}</button>`).join(''));
+  // パレットを下に固定する幅では、盤面の一番下まで見える大きさにする(押しにくくならない範囲で)
+  const paletteFixed = getComputedStyle($('palette')).position === 'fixed';
+  const boardTop = $('edit-board').getBoundingClientRect().top + scrollY;
+  const room = document.documentElement.clientHeight - $('palette').offsetHeight - boardTop - 8;
+  editCell = paletteFixed ? Math.max(26, Math.min(34, Math.floor(room / 13))) : 34;
   D.drawField(D.prepare($('edit-board'), editCell * 6, editCell * 13), game.field, 0, 0, editCell, { symbols: symbols() });
   showStatus($('edit-status'));
   if (!atStart() && !game.result) $('edit-status').textContent = `動作確認中 ${game.progress}`;
   document.querySelector('#view-edit [data-act=autoplay]').textContent = autoplay ? '⏸ 停止' : '▶ 再生';
 
-  setHTML($('palette'), PUYO_NAMES.map((name, c) =>
-    `<button data-brush="${c}" aria-pressed="${c === brush}">${c ? D.icon(c, symbols(), '') : ''}${name}</button>`).join(''));
 
   const { cond } = problem, def = CONDITIONS[cond.type];
   setHTML($('cond-type'), option(0, '未設定', !def) + Object.entries(CONDITIONS).map(([k, d]) => option(k, d.text, +k === cond.type)).join(''));
@@ -222,7 +227,7 @@ function renderEdit() {
   setHTML($('edit-moves'), problem.moves.map((m, i) => {
     const puyoButton = (part, c) => `<button data-puyo="${i},${part}" data-key="${i}${part}" aria-label="${i + 1}手目 ${part === 'a' ? '軸' : '回転'}ぷよ ${PUYO_NAMES[c]}">${c ? icon(c) : ''}</button>`;
     let rest = '';
-    if (m.type === 'pair') {
+    if (m.type === 'pair' && showSteps) {
       const value = m.col ? m.col : `e${m.end}`;
       rest = `<select data-col="${i}" data-key="${i}c" aria-label="${i + 1}手目 置く列">${
         ENDS.map((t, e) => option(`e${e}`, t, value === `e${e}`)).join('')}${range(1, 6).map((c) => option(c, `${c}列目`, value === c)).join('')}</select>`;
@@ -326,6 +331,8 @@ $('move-count').addEventListener('change', (e) => {
   edited();
 });
 
+$('show-steps').addEventListener('change', (e) => { showSteps = e.target.checked; render(); });
+
 $('cond-form').addEventListener('change', () => {
   problem.cond = normalizeCondition({
     type: +$('cond-type').value,
@@ -340,7 +347,7 @@ $('clear-field').addEventListener('click', () => {
   edited();
 });
 $('clear-moves').addEventListener('click', () => {
-  if (!confirm('ぷよ譜をクリアしますか?')) return;
+  if (!confirm('配ぷよをクリアしますか?')) return;
   problem.moves.fill(null).forEach((_, i) => { problem.moves[i] = { type: 'empty' }; });
   edited();
 });
@@ -568,4 +575,5 @@ document.addEventListener('keydown', (e) => {
 new ResizeObserver(() => { if (tab === 'play') drawBoard(); }).observe($('stage'));
 addEventListener('resize', render);
 
+if (tab === 'edit') { padMoves(); game.reset(); }
 render();

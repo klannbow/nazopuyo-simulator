@@ -80,7 +80,7 @@
   <main id="view-edit" class="page" hidden>
     <div class="edit-grid">
       <section>
-        <h2>盤面</h2>
+        <h2>1. 盤面</h2>
         <p class="note">ぷよを選んでから、マスを押すか、なぞって置きます。一番上は13段目です。</p>
         <div class="edit-board">
           <canvas id="edit-board" role="img" aria-label="編集中の盤面"></canvas>
@@ -95,7 +95,17 @@
       </section>
       <div>
         <section>
-          <h2>クリア条件</h2>
+          <h2>2. 配ぷよ</h2>
+          <p class="note">ぷよを選んでから、枠を押して1手ずつ色を決めます。左が軸ぷよ、右が回転ぷよです。おじゃまを選ぶと、列ごとに降る数を決められます。</p>
+          <ol id="edit-moves"></ol>
+          <label class="check"><input type="checkbox" id="show-steps"> 手順(置く列と向き)も指定する</label>
+          <div class="row">
+            <label>手数 <select id="move-count"></select></label>
+            <button id="clear-moves">配ぷよをクリア</button>
+          </div>
+        </section>
+        <section>
+          <h2>3. クリア条件</h2>
           <div class="row" id="cond-form">
             <select id="cond-type" aria-label="条件"></select>
             <label id="cond-c-box">c <select id="cond-c"></select></label>
@@ -104,16 +114,7 @@
           <p id="cond-text"></p>
         </section>
         <section>
-          <h2>配ぷよと手順</h2>
-          <p class="note">左が軸ぷよ、右が回転ぷよ。選んだ色を、押したぷよに付けます。おじゃまを付けると、列ごとの落下数になります。</p>
-          <ol id="edit-moves"></ol>
-          <div class="row">
-            <label>手数 <select id="move-count"></select></label>
-            <button id="clear-moves">ぷよ譜をクリア</button>
-          </div>
-        </section>
-        <section>
-          <h2>解答</h2>
+          <h2>4. 解けるか確認</h2>
           <p id="answer-state"></p>
           <div class="row">
             <button id="answer-check">解けるか調べる</button>

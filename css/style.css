@@ -21,7 +21,7 @@ button:disabled { opacity: .45; cursor: default; }
 :focus-visible { outline: 3px solid #7ea2f0; outline-offset: 1px; }
 .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .primary:active:not(:disabled) { background: #1b439a; }
-input:not([type=radio]) { min-height: 44px; width: 100%; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font-size: 16px; }
+input:not([type=radio], [type=checkbox]) { min-height: 44px; width: 100%; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font-size: 16px; }
 select {
   font-size: 16px; padding: 0 22px 0 8px; -webkit-appearance: none; appearance: none;
   background: var(--panel) url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M1 1l4 4 4-4' fill='none' stroke='%235b6578' stroke-width='1.6'/></svg>") no-repeat right 8px center;
@@ -103,6 +103,18 @@ canvas { display: block; }
 #palette { display: grid; grid-template-columns: repeat(2, 46px); gap: 6px; align-content: start; }
 #palette button { padding: 0; flex-direction: column; font-size: 10px; line-height: 1.2; min-height: 50px; }
 #palette button[aria-pressed=true] { border: 2px solid var(--accent); background: #e3ebfc; }
+.check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.check input { width: 20px; height: 20px; }
+/* 盤面と配ぷよが縦に並ぶ幅では、どちらでも色を選べるようにパレットを画面下に固定する */
+@media (max-width: 759px) {
+  #view-edit { padding-bottom: calc(130px + env(safe-area-inset-bottom)); }
+  .edit-board { justify-content: center; }
+  #palette { position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; grid-template-columns: repeat(5, 1fr); gap: 5px; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -2px 8px #1d243322; }
+  #palette button { min-height: 44px; }
+  #palette .puyo { width: 24px; height: 24px; }
+  #view-edit:not([hidden]) ~ #toast { bottom: 124px; }
+}
+@media (min-width: 560px) and (max-width: 759px) { #palette { grid-template-columns: repeat(10, 1fr); } }
 #edit-moves li { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
 #edit-moves button { width: 44px; padding: 0; flex: none; }
 #edit-moves select { min-width: 0; }
