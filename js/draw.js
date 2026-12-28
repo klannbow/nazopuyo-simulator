@@ -3,6 +3,7 @@ import { EMPTY, OJAMA, WALL, IRON, HARD, POP } from './engine.js';
 
 const FILL = { 1: '#ff6359', 2: '#52cc62', 3: '#58b4ff', 4: '#ffdb4d', 5: '#c07ff2' };
 const EDGE = { 1: '#b52820', 2: '#1f8230', 3: '#1d6fc0', 4: '#c69100', 5: '#7a3bb8' };
+const GLOW = { 1: '#ffb3a6', 2: '#b4f2a8', 3: '#b5e6ff', 4: '#fff6b8', 5: '#e8c6ff' }; // 透けて明るく見える部分
 const BOARD = '#21507a', TOP_ROW = '#33678f', DOT = '#2b5d88', AIR = '#e9f7ff';
 
 function disc(g, x, y, r, fill, edge) {
@@ -11,6 +12,15 @@ function disc(g, x, y, r, fill, edge) {
   g.fillStyle = fill;
   g.fill();
   if (edge) { g.strokeStyle = edge; g.lineWidth = Math.max(1, r * 0.12); g.stroke(); }
+}
+
+/** 中心から外へ消えていく光 */
+function glow(g, x, y, r, color) {
+  const light = g.createRadialGradient(x, y, 0, x, y, r);
+  light.addColorStop(0, color);
+  light.addColorStop(0.5, `${color}80`);
+  light.addColorStop(1, `${color}00`);
+  disc(g, x, y, r, light);
 }
 
 function symbol(g, c, x, y, r) {
@@ -41,54 +51,72 @@ function symbol(g, c, x, y, r) {
   g.stroke();
 }
 
-/** 円と、隣へ伸びるくびれた橋をつないだ形。grow で輪郭を太らせる */
+/** 大福のような形。上は丸く、重みで下が横に広がり、底は平ら。grow で輪郭を太らせる */
+function mochi(g, x, y, s, grow) {
+  const cx = x + s / 2, a = s * 0.45 + grow, top = y + s * 0.16 - grow, side = y + s * 0.6, bottom = y + s * 0.935 + grow;
+  g.moveTo(cx, top);
+  g.bezierCurveTo(cx + a * 0.58, top, cx + a, y + s * 0.35, cx + a, side);
+  g.bezierCurveTo(cx + a, y + s * 0.8, cx + a * 0.78, bottom, cx + a * 0.3, bottom);
+  g.lineTo(cx - a * 0.3, bottom);
+  g.bezierCurveTo(cx - a * 0.78, bottom, cx - a, y + s * 0.8, cx - a, side);
+  g.bezierCurveTo(cx - a, y + s * 0.35, cx - a * 0.58, top, cx, top);
+  g.closePath();
+}
+
+/** 大福の形と、隣へ伸びるくびれた橋をつないだ形 */
 function blob(g, cells, s, grow) {
-  const r = s * 0.42 + grow, w = s * 0.38 + grow, n = s * 0.2 + grow;
   g.beginPath();
   for (const { x, y, right, down } of cells) {
-    const cx = x + s / 2, cy = y + s / 2;
-    g.moveTo(cx + r, cy);
-    g.arc(cx, cy, r, 0, Math.PI * 2);
+    const cx = x + s / 2;
+    mochi(g, x, y, s, grow);
     if (right) {
-      g.moveTo(cx + s * 0.16, cy - w);
-      g.quadraticCurveTo(cx + s / 2, cy - n, cx + s * 0.84, cy - w);
-      g.lineTo(cx + s * 0.84, cy + w);
-      g.quadraticCurveTo(cx + s / 2, cy + n, cx + s * 0.16, cy + w);
+      const top = y + s * 0.25 - grow, bottom = y + s * 0.92 + grow;
+      g.moveTo(cx + s * 0.2, top);
+      g.quadraticCurveTo(cx + s / 2, top + s * 0.3, cx + s * 0.8, top);
+      g.lineTo(cx + s * 0.8, bottom);
+      g.quadraticCurveTo(cx + s / 2, bottom - s * 0.1, cx + s * 0.2, bottom);
       g.closePath();
     }
     if (down) {
-      g.moveTo(cx + w, cy + s * 0.16);
-      g.quadraticCurveTo(cx + n, cy + s / 2, cx + w, cy + s * 0.84);
-      g.lineTo(cx - w, cy + s * 0.84);
-      g.quadraticCurveTo(cx - n, cy + s / 2, cx - w, cy + s * 0.16);
+      const upper = s * 0.41 + grow, lower = s * 0.33 + grow, waist = s * 0.24 + grow;
+      g.moveTo(cx + upper, y + s * 0.74);
+      g.quadraticCurveTo(cx + waist, y + s * 1.06, cx + lower, y + s * 1.3);
+      g.lineTo(cx - lower, y + s * 1.3);
+      g.quadraticCurveTo(cx - waist, y + s * 1.06, cx - upper, y + s * 0.74);
       g.closePath();
     }
+  }
+}
+
+/** つながらないぷよ1つ分の、ふちと塗り */
+function body(g, x, y, s, fill, edge) {
+  for (const [grow, color] of [[s * 0.045, edge], [-s * 0.005, fill]]) {
+    g.beginPath();
+    mochi(g, x, y, s, grow);
+    g.fillStyle = color;
+    g.fill();
   }
 }
 
 /** 同じ色のぷよをまとめて描く。cells は { x, y, right, down }(左上の座標と、右・下につながるか) */
 function drawColor(g, c, cells, s, symbols) {
   if (!cells.length) return;
-  blob(g, cells, s, s * 0.05);
+  blob(g, cells, s, s * 0.045);
   g.fillStyle = EDGE[c];
   g.fill();
-  blob(g, cells, s, -s * 0.02);
+  blob(g, cells, s, -s * 0.005);
   g.fillStyle = FILL[c];
   g.fill();
   for (const { x, y } of cells) {
     const cx = x + s / 2, cy = y + s / 2;
-    g.strokeStyle = `${EDGE[c]}59`;
-    g.lineWidth = s * 0.09;
-    g.lineCap = 'round';
+    // 光が透けて、下の内側が明るく見える
+    glow(g, cx, cy + s * 0.08, s * 0.4, GLOW[c]);
+    // 淡いテカリ
+    g.fillStyle = '#ffffff73';
     g.beginPath();
-    g.arc(cx, cy, s * 0.29, 0.35, 1.9);
-    g.stroke();
-    g.fillStyle = '#ffffffd9';
-    g.beginPath();
-    g.ellipse(cx - s * 0.13, cy - s * 0.18, s * 0.13, s * 0.08, -0.6, 0, 7);
+    g.ellipse(cx - s * 0.15, cy - s * 0.16, s * 0.1, s * 0.055, -0.6, 0, 7);
     g.fill();
-    disc(g, cx + s * 0.05, cy - s * 0.25, s * 0.035, '#ffffffd9');
-    if (symbols) symbol(g, c, cx, cy + s * 0.03, s * 0.2);
+    if (symbols) symbol(g, c, cx, cy + s * 0.07, s * 0.2);
   }
 }
 
@@ -98,13 +126,13 @@ export function drawPuyo(g, c, x, y, s, symbols = false) {
   if (c >= 1 && c <= 5) {
     drawColor(g, c, [{ x, y }], s, symbols);
   } else if (c === OJAMA) {
-    disc(g, cx, cy, r, '#c9ced8', '#8b93a3');
-    disc(g, cx - r * 0.35, cy - r * 0.35, r * 0.2, '#ffffffc0');
+    body(g, x, y, s, '#c9ced8', '#8b93a3');
+    glow(g, cx, cy + s * 0.08, s * 0.4, '#f1f4f9');
   } else if (c === HARD) {
-    disc(g, cx, cy, r, '#8d95a5', '#4e5667');
+    body(g, x, y, s, '#8d95a5', '#4e5667');
     g.strokeStyle = '#eef1f6';
     g.lineWidth = Math.max(1.5, s * 0.08);
-    g.strokeRect(cx - r * 0.42, cy - r * 0.42, r * 0.84, r * 0.84);
+    g.strokeRect(cx - r * 0.42, cy + s * 0.05 - r * 0.42, r * 0.84, r * 0.84);
   } else if (c === IRON) {
     g.fillStyle = '#59657d';
     g.strokeStyle = '#a4aec2';
@@ -200,15 +228,16 @@ export function drawNext(g, pairs, x0, y0, s, symbols) {
 }
 
 /** おじゃまぷよ数を6種類の予告に分けて描く */
-const OJAMA_UNITS = [[400, '王', '#e0a800'], [300, '月', '#7a6fd0'], [200, '星', '#d9822b'], [30, '岩', '#c0392b'], [6, '', '#8b93a3'], [1, '', '#8b93a3']];
+const OJAMA_UNITS = [[400, '王', '#e0a800'], [300, '月', '#7a6fd0'], [200, '星', '#d9822b'], [30, '岩', '#c0392b'], [6], [1]];
 export function drawOjama(g, count, s, width) {
   let x = 0;
   for (const [unit, label, color] of OJAMA_UNITS) {
     for (; count >= unit; count -= unit) {
       const r = unit === 1 ? s * 0.28 : s * 0.46;
       if (x + r * 2 > width) return;
-      disc(g, x + r, s / 2, r, label ? color : '#c9ced8', label ? '' : color);
-      if (label) {
+      if (!label) drawPuyo(g, OJAMA, x, s / 2 - r, r * 2);
+      else {
+        disc(g, x + r, s / 2, r, color);
         g.fillStyle = '#fff';
         g.font = `bold ${s * 0.55}px sans-serif`;
         g.textAlign = 'center';

@@ -4,10 +4,11 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);
 
-/** index.html と js/ に出てくる文字(ASCIIは全て) */
+/** index.html と js/ に出てくる文字(コメントは除く。ASCIIは全て) */
 export async function usedChars() {
   const files = ['index.html', ...(await readdir(new URL('js/', root))).map((f) => `js/${f}`)];
-  const text = (await Promise.all(files.map((f) => readFile(new URL(f, root), 'utf8')))).join('');
+  const text = (await Promise.all(files.map((f) => readFile(new URL(f, root), 'utf8')))).join('')
+    .replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, ''); // コメントは画面に出ない
   const ascii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i));
   return [...new Set([...ascii, ...text])].filter((c) => c >= ' ').sort().join('');
 }
