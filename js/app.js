@@ -18,7 +18,7 @@ const CHAIN_MS = 350, SOLVE_LIMIT = 60000, MAX_MOVES = 16;
 const range = (a, b, step = 1) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => a + i * step);
 const SETTINGS = {
   next: ['NEXT表示数', 2, range(0, 4).map((v) => [v, v])],
-  chain: ['連鎖の進め方', 'auto', [['auto', '自動'], ['step', '1ステップずつ']]],
+  chain: ['連鎖の進め方', 'step', [['auto', '自動'], ['step', '1ステップずつ']]],
   symbols: ['色の目印', 'off', [['off', 'なし'], ['on', 'あり']]],
   defaultMoves: ['配ぷよの初期手数', 4, range(1, MAX_MOVES).map((v) => [v, v])],
   pad: ['操作ボタンの配置', 'auto', [['auto', '自動'], ['pc', 'PC'], ['phone', 'スマートフォン'], ['numpad', 'テンキー型']]],
