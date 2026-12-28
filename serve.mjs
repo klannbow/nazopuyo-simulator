@@ -10,7 +10,7 @@ import { findNazo } from './js/codec.js';
 const root = import.meta.dirname;
 const lan = process.argv.includes('--lan');
 const port = Number(process.env.PORT) || 8080;
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2', '.txt': 'text/plain' };
 
 // ishikawapuyo.net の問題ページのURLには番号しか入っていないため、問題データを取り寄せて探す
 const NAZO_DATA = 'https://ishikawapuyo.net/nazo/nazopuyodata.js';
@@ -39,7 +39,7 @@ createServer(async (req, res) => {
   }
   const file = path === '/' ? '/index.html' : path;
   // 公開するのは画面に必要なファイルだけ
-  if (!/^\/(index\.html|css\/[\w-]+\.css|js\/[\w-]+\.js)$/.test(file)) { res.writeHead(404).end('Not found'); return; }
+  if (!/^\/(index\.html|css\/[\w-]+\.css|js\/[\w-]+\.js|fonts\/([\w-]+\.woff2|OFL\.txt))$/.test(file)) { res.writeHead(404).end('Not found'); return; }
   try {
     const body = await readFile(join(root, file));
     res.writeHead(200, { 'Content-Type': `${TYPES[extname(file)]}; charset=utf-8`, 'Cache-Control': 'no-cache' }).end(body);

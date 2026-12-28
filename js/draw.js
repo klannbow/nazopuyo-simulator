@@ -1,9 +1,9 @@
 // ぷよと盤面の描画。画像ファイルは使わず、全てここで描く。
 import { EMPTY, OJAMA, WALL, IRON, HARD, POP } from './engine.js';
 
-const FILL = { 1: '#e5484d', 2: '#2fa866', 3: '#3b7de0', 4: '#f2bd27', 5: '#9a5bd6' };
-const EDGE = { 1: '#a92b30', 2: '#1c7746', 3: '#2458ac', 4: '#b28308', 5: '#6b37a0' };
-const BOARD = '#232b3d', TOP_ROW = '#363f55', GRID = '#2e374c';
+const FILL = { 1: '#ff6359', 2: '#52cc62', 3: '#58b4ff', 4: '#ffdb4d', 5: '#c07ff2' };
+const EDGE = { 1: '#b52820', 2: '#1f8230', 3: '#1d6fc0', 4: '#c69100', 5: '#7a3bb8' };
+const BOARD = '#21507a', TOP_ROW = '#33678f', DOT = '#2b5d88', AIR = '#e9f7ff';
 
 function disc(g, x, y, r, fill, edge) {
   g.beginPath();
@@ -41,16 +41,62 @@ function symbol(g, c, x, y, r) {
   g.stroke();
 }
 
+/** 円と、隣へ伸びるくびれた橋をつないだ形。grow で輪郭を太らせる */
+function blob(g, cells, s, grow) {
+  const r = s * 0.42 + grow, w = s * 0.38 + grow, n = s * 0.2 + grow;
+  g.beginPath();
+  for (const { x, y, right, down } of cells) {
+    const cx = x + s / 2, cy = y + s / 2;
+    g.moveTo(cx + r, cy);
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+    if (right) {
+      g.moveTo(cx + s * 0.16, cy - w);
+      g.quadraticCurveTo(cx + s / 2, cy - n, cx + s * 0.84, cy - w);
+      g.lineTo(cx + s * 0.84, cy + w);
+      g.quadraticCurveTo(cx + s / 2, cy + n, cx + s * 0.16, cy + w);
+      g.closePath();
+    }
+    if (down) {
+      g.moveTo(cx + w, cy + s * 0.16);
+      g.quadraticCurveTo(cx + n, cy + s / 2, cx + w, cy + s * 0.84);
+      g.lineTo(cx - w, cy + s * 0.84);
+      g.quadraticCurveTo(cx - n, cy + s / 2, cx - w, cy + s * 0.16);
+      g.closePath();
+    }
+  }
+}
+
+/** 同じ色のぷよをまとめて描く。cells は { x, y, right, down }(左上の座標と、右・下につながるか) */
+function drawColor(g, c, cells, s, symbols) {
+  if (!cells.length) return;
+  blob(g, cells, s, s * 0.05);
+  g.fillStyle = EDGE[c];
+  g.fill();
+  blob(g, cells, s, -s * 0.02);
+  g.fillStyle = FILL[c];
+  g.fill();
+  for (const { x, y } of cells) {
+    const cx = x + s / 2, cy = y + s / 2;
+    g.strokeStyle = `${EDGE[c]}59`;
+    g.lineWidth = s * 0.09;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.arc(cx, cy, s * 0.29, 0.35, 1.9);
+    g.stroke();
+    g.fillStyle = '#ffffffd9';
+    g.beginPath();
+    g.ellipse(cx - s * 0.13, cy - s * 0.18, s * 0.13, s * 0.08, -0.6, 0, 7);
+    g.fill();
+    disc(g, cx + s * 0.05, cy - s * 0.25, s * 0.035, '#ffffffd9');
+    if (symbols) symbol(g, c, cx, cy + s * 0.03, s * 0.2);
+  }
+}
+
 /** (x,y) を左上とする1マスに描く */
 export function drawPuyo(g, c, x, y, s, symbols = false) {
   const cx = x + s / 2, cy = y + s / 2, r = s * 0.44;
   if (c >= 1 && c <= 5) {
-    disc(g, cx, cy, r, FILL[c], EDGE[c]);
-    g.beginPath();
-    g.ellipse(cx - r * 0.35, cy - r * 0.45, r * 0.32, r * 0.2, -0.6, 0, 7);
-    g.fillStyle = '#ffffffb0';
-    g.fill();
-    if (symbols) symbol(g, c, cx, cy + r * 0.05, r * 0.46);
+    drawColor(g, c, [{ x, y }], s, symbols);
   } else if (c === OJAMA) {
     disc(g, cx, cy, r, '#c9ced8', '#8b93a3');
     disc(g, cx - r * 0.35, cy - r * 0.35, r * 0.2, '#ffffffc0');
@@ -81,15 +127,10 @@ export function drawPuyo(g, c, x, y, s, symbols = false) {
     g.stroke();
     g.strokeRect(x, y, s, s);
   } else if (c === POP) {
-    g.strokeStyle = '#ffffffd0';
-    g.lineWidth = Math.max(1.5, s * 0.08);
-    g.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4;
-      g.moveTo(cx + Math.cos(a) * r * 0.45, cy + Math.sin(a) * r * 0.45);
-      g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      disc(g, cx + Math.cos(a) * s * 0.32, cy + Math.sin(a) * s * 0.32, s * 0.09, '#fff');
     }
-    g.stroke();
   }
 }
 
@@ -99,28 +140,24 @@ export function drawField(g, field, x0, y0, s, { symbols, topRow = 0 } = {}) {
   g.fillRect(x0, y0, s * 6, s * 13);
   g.fillStyle = TOP_ROW;
   g.fillRect(x0, y0, s * 6, s);
-  g.strokeStyle = GRID;
-  g.lineWidth = 1;
-  g.beginPath();
-  for (let i = 1; i < 6; i++) { g.moveTo(x0 + i * s + 0.5, y0 + s); g.lineTo(x0 + i * s + 0.5, y0 + s * 13); }
-  for (let i = 2; i < 13; i++) { g.moveTo(x0, y0 + i * s + 0.5); g.lineTo(x0 + s * 6, y0 + i * s + 0.5); }
-  g.stroke();
+  for (let y = 1; y < 13; y++) for (let x = 0; x < 6; x++) disc(g, x0 + (x + 0.5) * s, y0 + (y + 0.5) * s, s * 0.085, DOT);
   // 3列目の12段目が埋まると終わり
-  g.strokeStyle = '#8d4a55';
+  g.strokeStyle = '#ff9db0';
+  g.lineCap = 'round';
   g.lineWidth = Math.max(1.5, s * 0.08);
   g.beginPath();
   g.moveTo(x0 + s * 2.3, y0 + s * 1.3); g.lineTo(x0 + s * 2.7, y0 + s * 1.7);
   g.moveTo(x0 + s * 2.7, y0 + s * 1.3); g.lineTo(x0 + s * 2.3, y0 + s * 1.7);
   g.stroke();
   const at = (x, y) => field[y * 8 + x];
-  // 同じ色のつながり(13段目はつながらない)
-  for (let y = 1; y <= 12; y++) for (let x = 1; x <= 6; x++) {
-    const c = at(x, y);
-    if (c < 1 || c > 5) continue;
-    g.fillStyle = EDGE[c];
-    const px = x0 + (x - 1) * s, py = y0 + y * s;
-    if (x < 6 && at(x + 1, y) === c) g.fillRect(px + s * 0.6, py + s * 0.28, s * 0.8, s * 0.44);
-    if (y < 12 && at(x, y + 1) === c) g.fillRect(px + s * 0.28, py + s * 0.6, s * 0.44, s * 0.8);
+  // 色ぷよ(13段目はつながらない)
+  for (let c = 1; c <= 5; c++) {
+    const cells = [];
+    for (let y = topRow ? 1 : 0; y <= 12; y++) for (let x = 1; x <= 6; x++) {
+      if (at(x, y) !== c) continue;
+      cells.push({ x: x0 + (x - 1) * s, y: y0 + y * s, right: y > 0 && x < 6 && at(x + 1, y) === c, down: y > 0 && y < 12 && at(x, y + 1) === c });
+    }
+    drawColor(g, c, cells, s, symbols);
   }
   for (let y = 0; y <= 12; y++) for (let x = 1; x <= 6; x++) {
     const c = at(x, y), px = x0 + (x - 1) * s, py = y0 + y * s;
@@ -134,7 +171,7 @@ export function drawField(g, field, x0, y0, s, { symbols, topRow = 0 } = {}) {
       g.fillText('?', px + s / 2, py + s / 2);
       continue;
     }
-    drawPuyo(g, c, px, py, s, symbols);
+    if (c > 5) drawPuyo(g, c, px, py, s);
   }
 }
 
@@ -142,7 +179,7 @@ const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
 
 /** 操作中の組ぷよ(3段分)+盤面 */
 export function drawPlay(g, game, x0, y0, s, opts) {
-  g.fillStyle = '#dfe4ee';
+  g.fillStyle = AIR;
   g.fillRect(x0, y0, s * 6, s * 3);
   const m = game.current;
   if (m?.type === 'pair') {

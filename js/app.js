@@ -10,6 +10,8 @@ const $ = (id) => document.getElementById(id);
 const PUYO_NAMES = ['空白', '赤', '緑', '青', '黄', '紫', 'おじゃま', '壁', '鉄', '固'];
 const ARROWS = ['↑', '→', '↓', '←'];
 const ENDS = ['未設置', 'WIN', 'LOSE', 'END'];
+const PLAY = '<svg class="solid" viewBox="0 0 32 32" aria-hidden="true"><path d="M10 7v18l15-9z"/></svg>再生';
+const PAUSE = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 8v16M21 8v16"/></svg>';
 const CHAIN_MS = 350, SOLVE_LIMIT = 60000, MAX_MOVES = 16;
 
 // ---- 設定 ----
@@ -163,8 +165,8 @@ function renderPlay() {
   const type = padType(), pad = $('pad');
   pad.dataset.type = type;
   pad.style.marginTop = `${settings.padMargin}px`;
-  if (settings.padHeight) pad.style.setProperty('--btn', `${settings.padHeight}px`);
-  else pad.style.removeProperty('--btn');
+  if (settings.padHeight) pad.style.setProperty('--btn-h', `${settings.padHeight}px`);
+  else pad.style.removeProperty('--btn-h');
   const home = type === 'phone' && !sideBySide.matches ? $('history-side') : pad;
   if ($('history').parentNode !== home) home.prepend($('history'));
 
@@ -187,7 +189,7 @@ function renderPlay() {
     || '<li class="note">配ぷよがありません。「作る」で追加できます。</li>');
   $('import-note').textContent = urlQuery() && changedFromUrl('problem')
     ? '編集前の問題のURLです。今の問題を送るには「共有」を使ってください。' : '';
-  $('autoplay').textContent = autoplay ? '⏸ 一時停止' : '▶ 再生';
+  setHTML($('autoplay'), autoplay ? `${PAUSE}一時停止` : PLAY);
   drawBoard();
 }
 
@@ -197,9 +199,10 @@ const sideBySide = matchMedia('(min-width: 760px), (orientation: landscape) and 
 function drawBoard() {
   // 縦持ちでは、問題文と操作ボタンを除いた残りの高さを盤面に使う
   const used = $('stage').offsetTop + $('pad').offsetHeight + settings.padMargin + 14;
-  $('stage').style.height = sideBySide.matches ? '' : `${Math.max(256, document.documentElement.clientHeight - used)}px`;
+  $('stage').style.height = sideBySide.matches ? '' : `${Math.max(272, document.documentElement.clientHeight - used)}px`;
   const { clientWidth: w, clientHeight: h } = $('stage');
-  const s = Math.max(14, Math.min(Math.floor(h / 16), Math.floor((w - 142) / 6), 44));
+  // 盤面の枠(上下左右6pxと影4px)と、右の欄(128px+すき間12px)を除く
+  const s = Math.max(14, Math.min(Math.floor((h - 16) / 16), Math.floor((w - 152) / 6), 44));
   D.drawPlay(D.prepare($('board'), s * 6, s * 16), game, 0, 0, s, { symbols: symbols(), topRow: problem.topRow });
 }
 
@@ -214,12 +217,12 @@ function renderEdit() {
   // パレットを下に固定する幅では、盤面の一番下まで見える大きさにする(押しにくくならない範囲で)
   const paletteFixed = getComputedStyle($('palette')).position === 'fixed';
   const boardTop = $('edit-board').getBoundingClientRect().top + scrollY;
-  const room = document.documentElement.clientHeight - $('palette').offsetHeight - boardTop - 8;
+  const room = document.documentElement.clientHeight - $('palette').offsetHeight - boardTop - 14;
   editCell = paletteFixed ? Math.max(26, Math.min(34, Math.floor(room / 13))) : 34;
   D.drawField(D.prepare($('edit-board'), editCell * 6, editCell * 13), game.field, 0, 0, editCell, { symbols: symbols() });
   showStatus($('edit-status'));
   if (!atStart() && !game.result) $('edit-status').textContent = `動作確認中 ${game.progress}`;
-  document.querySelector('#view-edit [data-act=autoplay]').textContent = autoplay ? '⏸ 停止' : '▶ 再生';
+  setHTML(document.querySelector('#view-edit [data-act=autoplay]'), autoplay ? `${PAUSE}停止` : PLAY);
 
 
   const { cond } = problem, def = CONDITIONS[cond.type];
@@ -525,7 +528,7 @@ $('image-make').addEventListener('click', () => {
   canvas.width = s * 6 + 32 + (pairs.length ? pairs.length * s * 1.3 + 12 : 0);
   canvas.height = s * 16 + 32;
   const g = canvas.getContext('2d');
-  g.fillStyle = '#eceff4';
+  g.fillStyle = '#bfe8ff';
   g.fillRect(0, 0, canvas.width, canvas.height);
   D.drawPlay(g, game, 16, 16, s, { symbols: symbols(), topRow: problem.topRow });
   D.drawNext(g, pairs, s * 6 + 32, 16 + s * 3, s, symbols());
@@ -586,6 +589,7 @@ document.addEventListener('keydown', (e) => {
 });
 new ResizeObserver(() => { if (tab === 'play') drawBoard(); }).observe($('stage'));
 addEventListener('resize', render);
+document.fonts?.addEventListener('loadingdone', render); // 文字の幅と高さが変わるため
 
 $('import-url').addEventListener('focus', (e) => requestAnimationFrame(() => e.target.select()));
 // ブラウザの「戻る」「進む」で、その問題の続きに切り替える

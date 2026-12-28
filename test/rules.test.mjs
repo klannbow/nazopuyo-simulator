@@ -5,6 +5,8 @@ import { Game, applyAnswer, verifyAnswer } from '../js/game.js';
 import { CONDITIONS, conditionText, normalizeCondition } from '../js/conditions.js';
 import { decode, encode, queryFromInput, nazoNumber, findNazo } from '../js/codec.js';
 import { solve, placementsFor } from '../js/solver.js';
+import { readFile } from 'node:fs/promises';
+import { usedChars } from '../tools/font.mjs';
 
 // 盤面を下の段から見たままの形で書く(. 空白 / r g b y p / o おじゃま / W 壁 / I 鉄 / K 固)
 const field = (...rows) => {
@@ -221,4 +223,9 @@ test('解答探索: 枝刈りなしの総当たりと、解の有無・最短手
   assert.ok(found > 20 && none > 20, `解あり${found} 解なし${none}`);
   assert.equal(placementsFor(E.pair(R, R)).length, 11);
   assert.equal(placementsFor(E.pair(R, G)).length, 22);
+});
+
+test('画面の文字が全てフォントに含まれている(失敗したら node tools/font.mjs を実行)', async () => {
+  const have = new Set(await readFile(new URL('../fonts/chars.txt', import.meta.url), 'utf8'));
+  assert.deepEqual([...await usedChars()].filter((c) => !have.has(c)), []);
 });
