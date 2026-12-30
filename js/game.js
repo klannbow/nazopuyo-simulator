@@ -20,6 +20,7 @@ export class Game {
     this.chain = 0;
     this.score = this.scoreBase = 0;
     this.lastErase = null;
+    this.landed = []; // 直前のステップで着地したマス(画面側が弾む動きに使い、受け取ったら null にする)
     this.col = 3;
     this.dir = 0;
     this.#skipEmpty();
@@ -65,9 +66,16 @@ export class Game {
   /** 記録された手順どおりに1ステップ進める */
   advance() {
     if (this.phase === 'done') return false;
-    if (this.phase === 'ready') this.#place();
-    else if (!E.fall(this.field)) this.#erase();
-    else if (!E.hasErase(this.field, this.problem.need)) this.#settle();
+    const before = this.field.slice();
+    this.landed = [];
+    if (this.phase === 'ready') {
+      this.#place();
+      this.landed = [...before.keys()].filter((p) => before[p] === E.EMPTY && this.field[p] !== E.EMPTY);
+    } else if (!E.fall(this.field)) this.#erase();
+    else {
+      this.landed = E.fallenCells(before, this.field);
+      if (!E.hasErase(this.field, this.problem.need)) this.#settle();
+    }
     return true;
   }
 
@@ -116,6 +124,7 @@ export class Game {
   jump(i) {
     this.reset();
     while (this.phase !== 'done' && this.index < i) { this.advance(); this.finish(); }
+    this.landed = [];
   }
 
   undo() {

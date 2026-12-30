@@ -229,3 +229,22 @@ test('画面の文字が全てフォントに含まれている(失敗したら 
   const have = new Set(await readFile(new URL('../fonts/chars.txt', import.meta.url), 'utf8'));
   assert.deepEqual([...await usedChars()].filter((c) => !have.has(c)), []);
 });
+
+test('着地したマスを、置いた時と落ちた時に求める', () => {
+  const at = (x, y) => y * 8 + x;
+  const sorted = (cells) => [...cells].sort((a, b) => a - b);
+  const g = new Game({ field: E.emptyField(), moves: [E.pair(R, G, 3, 1)], cond: normalizeCondition({ type: 0 }), need: 4 });
+  assert.deepEqual(g.landed, []);
+  g.advance();
+  assert.deepEqual(sorted(g.landed), [at(3, 12), at(4, 12)]);
+  g.undo();
+  assert.deepEqual(g.landed, []);
+
+  // 同じ色が積み重なったまま落ちても、全て着地とみなす。すき間より下と、壁に支えられたものは含めない
+  const before = E.emptyField();
+  before[at(1, 12)] = R; before[at(1, 11)] = E.POP; before[at(1, 10)] = G; before[at(1, 9)] = G;
+  before[at(2, 11)] = E.WALL; before[at(2, 10)] = R;
+  const after = before.slice();
+  E.fall(after);
+  assert.deepEqual(sorted(E.fallenCells(before, after)), [at(1, 10), at(1, 11)]);
+});

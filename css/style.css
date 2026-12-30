@@ -74,6 +74,23 @@ canvas { display: block; }
 .screen { display: grid; padding: 14px 10px calc(12px + env(safe-area-inset-bottom)); gap: 8px; max-width: 620px; margin: auto; }
 .goal { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; column-gap: 12px; min-height: 38px; padding: 4px 16px; border-radius: 20px; background: var(--panel); }
 .goal h2 { font-size: 16px; line-height: 1.4; }
+/* クリア済みの印。演出が消えた後も残す */
+#view-play:has(#status.is-clear) .frame, #view-edit:has(#edit-status.is-clear) .frame { background: var(--accent); }
+/* クリアした瞬間に盤面へ重ねる文字。大きさは盤面の幅に合わせる */
+.frame { position: relative; }
+#clear-banner { position: absolute; inset: 0; display: grid; place-items: center; container-type: inline-size; pointer-events: none; visibility: hidden; }
+#clear-banner.show { visibility: visible; }
+/* ふちと影は文字の箱からはみ出すと切れるため、padding で箱を広げておく */
+#clear-banner span { padding: .4em; font-size: 23cqw; font-weight: 900; line-height: 1.3; white-space: nowrap; color: var(--accent); -webkit-text-stroke: .28em #fff; paint-order: stroke fill; filter: drop-shadow(0 .06em 0 var(--ink)); }
+#clear-banner.show span { animation: clear-pop 1.5s both; }
+@keyframes clear-pop {
+  0% { transform: scale(.2); opacity: 0; }
+  12% { transform: scale(1.2, 1.1); opacity: 1; }
+  20% { transform: scale(1.08, .88); }
+  28% { transform: scale(.96, 1.06); }
+  36%, 85% { transform: none; opacity: 1; }
+  100% { transform: none; opacity: 0; }
+}
 #status, #edit-status { font-weight: 900; min-height: 1.6em; }
 .is-clear { color: var(--accent); font-size: 18px; }
 .is-fail { color: var(--bad); }
@@ -177,4 +194,4 @@ dialog::backdrop { background: #17456b99; }
 #answer-body li > :not(.note) { flex: none; }
 #toast { position: fixed; z-index: 2; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; font-weight: 900; padding: 8px 18px; border-radius: 22px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 92vw; }
 #toast.show { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { button, .button, #toast { transition: none; } }
+@media (prefers-reduced-motion: reduce) { button, .button, #toast { transition: none; } #clear-banner.show span { animation: none; } }

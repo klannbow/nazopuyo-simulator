@@ -12,7 +12,7 @@ const ARROWS = ['↑', '→', '↓', '←'];
 const ENDS = ['未設置', 'WIN', 'LOSE', 'END'];
 const PLAY = '<svg class="solid" viewBox="0 0 32 32" aria-hidden="true"><path d="M10 7v18l15-9z"/></svg>再生';
 const PAUSE = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 8v16M21 8v16"/></svg>';
-const CHAIN_MS = 350, SOLVE_LIMIT = 60000, MAX_MOVES = 16;
+const CHAIN_MS = 350, BOUNCE_MS = 320, CLEAR_MS = 1500, SOLVE_LIMIT = 60000, MAX_MOVES = 16;
 
 // ---- 設定 ----
 const range = (a, b, step = 1) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => a + i * step);
@@ -57,6 +57,19 @@ function toast(text) {
   toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2200);
 }
 
+// 自分で解いてクリアした瞬間だけ、盤面に大きく出す
+let clearTimer;
+function hideClear() {
+  clearTimeout(clearTimer);
+  $('clear-banner').classList.remove('show');
+}
+function celebrate(wasCleared) {
+  if (wasCleared || !game.cleared || tab !== 'play' || ownGame) return;
+  $('clear-banner').classList.add('show');
+  clearTimer = setTimeout(hideClear, CLEAR_MS);
+}
+document.addEventListener('pointerdown', hideClear);
+
 // ---- 進行 ----
 const canReplay = () => {
   const m = game.current;
@@ -70,8 +83,10 @@ function schedule() {
   if (!autoplay && !(chaining && settings.chain === 'auto')) return;
   timer = setTimeout(() => {
     if (game.phase !== 'busy' && !canReplay()) { stopAutoplay(); render(); return; }
+    const wasCleared = game.cleared;
     game.advance();
     update();
+    celebrate(wasCleared);
   }, autoplay || CHAIN_MS);
 }
 function stopAutoplay() { autoplay = 0; clearTimeout(timer); }
@@ -104,14 +119,17 @@ const ACTIONS = {
   },
 };
 function act(name) {
-  const wasPlaying = autoplay > 0;
+  const wasPlaying = autoplay > 0, wasCleared = game.cleared;
+  hideClear();
   // 移動や回転では、進行中の連鎖を止めない
   if (!['left', 'right', 'ccw', 'cw'].includes(name)) stopAutoplay();
   if (name !== 'autoplay' || !wasPlaying) ACTIONS[name]();
   update();
+  celebrate(wasCleared);
 }
 
 function load(query) {
+  hideClear();
   leaveAnswer();
   stopAutoplay();
   problem = decode(query);
@@ -140,7 +158,29 @@ function showStatus(el) {
   el.textContent = { clear: 'クリア!', dead: 'ばたんきゅ〜', impossible: '不可能な設置' }[result] ?? progress;
 }
 
+// 着地したぷよが弾む動き。つぶれる→伸びる→少しつぶれる、で落ち着く
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let bounce = null; // { cells, start, k }
+let bounceFrame = 0;
+function startBounce() {
+  if (!game.landed) return; // 着地の後に操作しただけなら、動きを続ける
+  cancelAnimationFrame(bounceFrame);
+  bounce = game.landed.length && !reducedMotion.matches ? { cells: game.landed, start: performance.now(), k: 0 } : null;
+  game.landed = null;
+  if (bounce) bounceFrame = requestAnimationFrame(stepBounce);
+}
+function stepBounce(now) {
+  const t = Math.max(0, (now - bounce.start) / BOUNCE_MS);
+  if (t < 1) {
+    bounce.k = 0.24 * Math.sin(3 * Math.PI * t) * (1 - t);
+    bounceFrame = requestAnimationFrame(stepBounce);
+  } else bounce = null;
+  if (tab === 'play') drawBoard();
+  if (tab === 'edit') drawEditBoard();
+}
+
 function render() {
+  startBounce();
   for (const b of $('tabs').children) b.toggleAttribute('aria-current', b.dataset.tab === tab);
   for (const name of ['play', 'edit', 'share', 'settings']) $(`view-${name}`).hidden = name !== tab;
   const count = problem.moves.filter((m) => m.type !== 'empty').length;
@@ -203,13 +243,16 @@ function drawBoard() {
   const { clientWidth: w, clientHeight: h } = $('stage');
   // 盤面の枠(上下左右6pxと影4px)と、右の欄(128px+すき間12px)を除く
   const s = Math.max(14, Math.min(Math.floor((h - 16) / 16), Math.floor((w - 152) / 6), 44));
-  D.drawPlay(D.prepare($('board'), s * 6, s * 16), game, 0, 0, s, { symbols: symbols(), topRow: problem.topRow });
+  D.drawPlay(D.prepare($('board'), s * 6, s * 16), game, 0, 0, s, { symbols: symbols(), topRow: problem.topRow, bounce });
 }
 
 const atStart = () => game.index === firstMove() && game.phase === 'ready';
 const firstMove = () => { const i = problem.moves.findIndex((m) => m.type !== 'empty'); return i < 0 ? problem.moves.length : i; };
 
 let editCell = 30;
+function drawEditBoard() {
+  D.drawField(D.prepare($('edit-board'), editCell * 6, editCell * 13), game.field, 0, 0, editCell, { symbols: symbols(), bounce });
+}
 let showSteps = false; // 配ぷよの欄で、置く列と向きも編集する
 function renderEdit() {
   setHTML($('palette'), PUYO_NAMES.map((name, c) =>
@@ -219,7 +262,7 @@ function renderEdit() {
   const boardTop = $('edit-board').getBoundingClientRect().top + scrollY;
   const room = document.documentElement.clientHeight - $('palette').offsetHeight - boardTop - 14;
   editCell = paletteFixed ? Math.max(26, Math.min(34, Math.floor(room / 13))) : 34;
-  D.drawField(D.prepare($('edit-board'), editCell * 6, editCell * 13), game.field, 0, 0, editCell, { symbols: symbols() });
+  drawEditBoard();
   showStatus($('edit-status'));
   if (!atStart() && !game.result) $('edit-status').textContent = `動作確認中 ${game.progress}`;
   setHTML(document.querySelector('#view-edit [data-act=autoplay]'), autoplay ? `${PAUSE}停止` : PLAY);
@@ -461,6 +504,7 @@ function leaveAnswer() {
   if (!ownGame) return;
   stopAutoplay();
   game = ownGame;
+  game.landed = []; // 解答の盤面の弾む動きを引き継がない
   ownGame = null;
 }
 $('answer-open').addEventListener('click', openAnswer);

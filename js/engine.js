@@ -105,6 +105,21 @@ export function fall(f) {
   return changed;
 }
 
+/** fall の前後の盤面から、落ちて着地したマスを求める(すき間より上にあったものは全て落ちている) */
+export function fallenCells(before, after) {
+  const cells = [];
+  for (let x = 1; x <= 6; x++) {
+    let gap = false;
+    for (let y = 12; y >= 0; y--) {
+      const p = y * 8 + x;
+      if (before[p] === WALL) gap = false;
+      else if (before[p] === EMPTY || before[p] === POP) gap = true;
+      if (gap && after[p] !== EMPTY) cells.push(p);
+    }
+  }
+  return cells;
+}
+
 export function needsFall(f) {
   for (let x = 1; x <= 6; x++) {
     let gap = false;

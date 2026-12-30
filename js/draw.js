@@ -162,8 +162,28 @@ export function drawPuyo(g, c, x, y, s, symbols = false) {
   }
 }
 
-/** 13段の盤面。(x0,y0) が13段目の左上 */
-export function drawField(g, field, x0, y0, s, { symbols, topRow = 0 } = {}) {
+/**
+ * 着地したぷよの変形。k は正でつぶれ、負で伸びる。
+ * 積み重なって落ちたものは、下のぷよがつぶれた分(drop、マス単位)だけ上も下がる。鉄は変形しない
+ */
+function bounceShapes(field, { cells, k }) {
+  const shapes = new Map(), landed = new Set(cells);
+  for (const bottom of landed) {
+    if (landed.has(bottom + 8)) continue;
+    let n = 1;
+    while (landed.has(bottom - n * 8)) n++;
+    const squash = k * Math.min(1, 2 / n); // 高く積まれていても沈みすぎないようにする
+    for (let i = 0, drop = 0; i < n; i++) {
+      const p = bottom - i * 8, q = field[p] === IRON ? 0 : squash;
+      shapes.set(p, { drop, sx: 1 + q * 0.6, sy: 1 - q });
+      drop += q;
+    }
+  }
+  return shapes;
+}
+
+/** 13段の盤面。(x0,y0) が13段目の左上。bounce は { cells: 着地したマス, k: つぶれ具合 } */
+export function drawField(g, field, x0, y0, s, { symbols, topRow = 0, bounce } = {}) {
   g.fillStyle = BOARD;
   g.fillRect(x0, y0, s * 6, s * 13);
   g.fillStyle = TOP_ROW;
@@ -178,12 +198,15 @@ export function drawField(g, field, x0, y0, s, { symbols, topRow = 0 } = {}) {
   g.moveTo(x0 + s * 2.7, y0 + s * 1.3); g.lineTo(x0 + s * 2.3, y0 + s * 1.7);
   g.stroke();
   const at = (x, y) => field[y * 8 + x];
+  const shapes = bounce ? bounceShapes(field, bounce) : new Map();
+  // 弾んでいる間は隣とつながず、落ち着いてからくっつく
+  const joins = (x, y, c) => at(x, y) === c && !shapes.has(y * 8 + x);
   // 色ぷよ(13段目はつながらない)
   for (let c = 1; c <= 5; c++) {
     const cells = [];
     for (let y = topRow ? 1 : 0; y <= 12; y++) for (let x = 1; x <= 6; x++) {
-      if (at(x, y) !== c) continue;
-      cells.push({ x: x0 + (x - 1) * s, y: y0 + y * s, right: y > 0 && x < 6 && at(x + 1, y) === c, down: y > 0 && y < 12 && at(x, y + 1) === c });
+      if (!joins(x, y, c)) continue;
+      cells.push({ x: x0 + (x - 1) * s, y: y0 + y * s, right: y > 0 && x < 6 && joins(x + 1, y, c), down: y > 0 && y < 12 && joins(x, y + 1, c) });
     }
     drawColor(g, c, cells, s, symbols);
   }
@@ -199,7 +222,15 @@ export function drawField(g, field, x0, y0, s, { symbols, topRow = 0 } = {}) {
       g.fillText('?', px + s / 2, py + s / 2);
       continue;
     }
-    if (c > 5) drawPuyo(g, c, px, py, s);
+    const shape = shapes.get(y * 8 + x);
+    if (shape) {
+      // マスの底の中央を支点に変形する
+      g.save();
+      g.translate(px + s / 2, py + s * (1 + shape.drop));
+      g.scale(shape.sx, shape.sy);
+      drawPuyo(g, c, -s / 2, -s, s, symbols);
+      g.restore();
+    } else if (c > 5) drawPuyo(g, c, px, py, s);
   }
 }
 
