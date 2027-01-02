@@ -4,6 +4,22 @@
 
 なぞぷよを解く・作る・共有できる、ブラウザで動くシミュレータ。スマホにも対応。仕様は [要件定義.md](要件定義.md) を参照。
 
+## 例題
+- 4連鎖するべし
+https://klannbow.github.io/nazopuyo-simulator/?o00g00i009A0_01G1s1q1__u04
+
+- 8連鎖するべし
+https://klannbow.github.io/nazopuyo-simulator/?k00k00z00904b02j04q0xh2i9_i121C1__u08
+
+- ぷよ全て消すべし
+https://klannbow.github.io/nazopuyo-simulator/?k3ra1cy_6121g1__200
+
+- 4色同時に消すべし
+https://klannbow.github.io/nazopuyo-simulator/?10330240b40sy1ih1_o1o101__E04
+
+- 紫ぷよ10連結以上で消すべし
+https://klannbow.github.io/nazopuyo-simulator/?E00EwwoorJBtB_S1Q1I1__R5a
+
 ## 構成
 
 | ファイル | 役割 |
